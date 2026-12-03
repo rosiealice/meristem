@@ -39,3 +39,4 @@ output_OAT/
 output_Morris/
 tests/run/smoke/smoke_settings.sh
 
+.venv/

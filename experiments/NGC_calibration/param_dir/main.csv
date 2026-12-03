@@ -1,0 +1,4 @@
+parameter_name,category,subcategory,coord,strategy,param_type,group_name,slice_index,slice_dim,base_params,root_param,precision,param_min,param_max,units,long_name
+fates_mort_ip_size_senescence,biogeochemistry,mortality,['fates_pft'],uniform,default,,,,,,,25percent,25percent,dbh cm,Mortality dbh senescence inflection point
+fates_mort_bmort,biogeochemistry,mortality,['fates_pft'],uniform,default,,,,,,,50percent,50percent,1/yr,background mortality rate
+fates_mort_r_size_senescence,biogeochemistry,mortality,['fates_pft'],uniform,default,,,,,,,25percent,25percent,mortality rate dbh^-1,Mortality dbh senescence rate of change
