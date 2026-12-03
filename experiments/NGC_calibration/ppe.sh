@@ -9,10 +9,13 @@
 #   ./ppe.sh resubmit [N]      continue every case that is not queued/running,
 #                              from its last restart, with RESUBMIT=N (default from config.sh)
 #   ./ppe.sh status            one line per case: queue state and last CaseStatus entry
+#   ./ppe.sh nl                rewrite fates_paramfile and land-use settings (config.sh)
+#                              in user_nl_clm of existing cases that are not queued
 #
 # Limit to some sites/members with e.g. SITES="Hyytiala Hurdal" MEMBERS="0000 0001" ./ppe.sh submit
 # FORCE=1 ./ppe.sh create      delete and recreate existing cases
 # FORCE=1 ./ppe.sh submit      submit even if already submitted
+# USE_LU=0 ./ppe.sh create|nl  no FATES land use
 set -euo pipefail
 source "$(dirname "$0")/config.sh"
 FORCE=${FORCE:-0}
@@ -43,6 +46,26 @@ in_queue() {
   squeue -h -u "$USER" -o %j | grep -qx "run.$(basename "$1")"
 }
 
+# member's parameter file and the site's land-use settings, in ./user_nl_clm
+member_nl() {
+  sed -i '/^ *fates_paramfile/d' user_nl_clm
+  echo "fates_paramfile = '$2'" >> user_nl_clm
+  set_lu_nl "$1"
+}
+
+# re-apply member_nl to existing cases (user_nl_clm changes need no setup or build)
+update_nl() {
+  local site f case_dir
+  while read -r -u 3 site f case_dir; do
+    [[ -d $case_dir ]] || continue
+    if in_queue "$case_dir"; then
+      echo "queued/running, skipping: $(basename "$case_dir")"; continue
+    fi
+    (cd "$case_dir" && member_nl "$site" "$f")
+    echo "updated: $(basename "$case_dir")"
+  done 3< <(ppe_cases)
+}
+
 create() {
   mkdir -p "$PPEDIR"
   local site f case_dir base
@@ -66,8 +89,7 @@ create() {
       cd "$case_dir"
       # start from scratch even if the baseline has already run
       ./xmlchange CONTINUE_RUN=FALSE,RESUBMIT=$RESUBMIT
-      sed -i '/^ *fates_paramfile/d' user_nl_clm
-      echo "fates_paramfile = '$f'" >> user_nl_clm
+      member_nl "$site" "$f"
       ./case.setup --reset
       ./xmlchange BUILD_COMPLETE=TRUE
     )
@@ -126,8 +148,9 @@ status() {
 
 case ${1:-} in
   create) create ;;
+  nl) update_nl ;;
   submit) submit ;;
-  resubmit) resubmit "${2:-}" ;;
+  resubmit) resubmit "${10:-}" ;;
   status) status ;;
   *) sed -n '2,18p' "$0"; exit 1 ;;
 esac

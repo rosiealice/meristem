@@ -11,13 +11,27 @@ DATADIR=/cluster/work/users/rosief/subset_crujra
 NORESM=/cluster/work/users/rosief/noresm3_0_beta31a
 PROJECT=nn2345k
 COMPSET=2000_DATM%CRUJRA2024b_CLM60%FATES_SICE_SOCN_SROF_SGLC_SWAV
-CASE_SUFFIX=sgp_fates
+CASE_SUFFIX=${CASE_SUFFIX:-sgp_fates}
 BASEDIR=$NORESM/cime/scripts/singlepoints
 STOP_N=5
 STOP_OPTION=nyears
 RESUBMIT=10
 WALLCLOCK=02:20:00
 HIST_FINCL1="'FATES_VEGC_SZPF', 'FATES_VEGC_APPF'"
+
+# ---- FATES land use (make_lu.sh subsets these per site) ----
+USE_LU=${USE_LU:-1}
+LUDIR=/cluster/shared/noresm/inputdata/TRENDY2026/inputs/LU_files
+LUH_SRC=$LUDIR/LUH3_timeseries_ai4pex_850-2024_f09_c261015.nc
+LUPFT_SRC=$LUDIR/fates_landuse_pft_surfdata_0.9x1.25_c260803.nc
+# use_fates_lupft needs use_fates_luh, use_fates_nocomp and use_fates_fixed_biogeog set explicitly
+LU_NL=(
+  "use_fates_lupft = .true."
+  "use_fates_luh = .true."
+  "use_fates_nocomp = .true."
+  "use_fates_fixed_biogeog = .true."
+  "fates_harvest_mode = 'luhdata_area'"
+)
 
 # ---- PPE ----
 PARAMDIR=$HERE/output_LH
@@ -32,3 +46,16 @@ sites() {
 }
 
 base_case() { echo "$BASEDIR/${1}_${CASE_SUFFIX}"; }
+
+# lu_file <site> luh|lupft
+lu_file() { echo "$DATADIR/$1/fates_${2}_$1.nc"; }
+
+# write the land-use settings for <site> into ./user_nl_clm (replacing any old ones)
+set_lu_nl() {
+  local site=$1 line
+  sed -i -E '/^ *(use_fates_lupft|use_fates_luh|use_fates_nocomp|use_fates_fixed_biogeog|fates_harvest_mode|fluh_timeseries|flandusepftdat) *=/d' user_nl_clm
+  [[ $USE_LU == 1 ]] || return 0
+  for line in "${LU_NL[@]}"; do echo "$line" >> user_nl_clm; done
+  echo "fluh_timeseries = '$(lu_file "$site" luh)'" >> user_nl_clm
+  echo "flandusepftdat = '$(lu_file "$site" lupft)'" >> user_nl_clm
+}
