@@ -6,7 +6,7 @@
 # Usage: ./make_lu.sh [sites.csv]
 set -euo pipefail
 CSV=${1:-}
-source "$(dirname "$0")/config.sh"
+source "$(dirname "$0")/../config.sh"
 module load NCO/5.1.9-iomkl-2022a >/dev/null 2>&1
 
 while read -r -u 3 site lat lon; do

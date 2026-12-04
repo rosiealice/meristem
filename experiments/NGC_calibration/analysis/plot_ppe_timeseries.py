@@ -32,7 +32,7 @@ ARCHIVE = "/cluster/work/users/rosief/archive"
 RUNROOT = "/cluster/work/users/rosief/noresm"
 PPEDIR = "/cluster/work/users/rosief/noresm3_0_beta31a/cime/scripts/ppe_NGC"
 PREFIX = "ngc_lh"
-KEY = os.path.join(EXP, "output_LH", f"{PREFIX}_key.csv")
+KEY = os.path.join(EXP, "params", "ensemble", f"{PREFIX}_key.csv")
 VARIABLES = ["FATES_VEGC", "FATES_GPP", "FATES_LAI"]
 COLOR_PARAM = "fates_mort_bmort"
 

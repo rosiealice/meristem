@@ -16,7 +16,7 @@
 # Instance NNNN (user_nl_clm_NNNN) uses the NNNN-th parameter file in sorted order;
 # see member_map.txt in each case directory.
 set -euo pipefail
-source "$(dirname "$0")/config.sh"
+source "$(dirname "$0")/../config.sh"
 FORCE=${FORCE:-0}
 # memory per task in GB for the preproc --mem request; single-site runs peak at ~6 GB
 NINST_MEM_PER_TASK=${NINST_MEM_PER_TASK:-8}

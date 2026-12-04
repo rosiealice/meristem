@@ -1,6 +1,6 @@
 ensemble_type: LatinHypercube
 param_dir: param_dir
 default_param_file: default_fates_param.json
-ensemble_dir: output_LH
+ensemble_dir: ensemble
 file_prefix: ngc_lh
 ensemble_members: 10

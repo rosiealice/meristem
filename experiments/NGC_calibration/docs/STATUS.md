@@ -34,14 +34,14 @@ Each 10-member job uses `preproc` (10 cores, about 6 to 8 GB per core requested)
 
 ## Analysis
 
-Scripts in `analysis_ppe/`:
+Scripts in `analysis/`:
 
 - `plot_ppe_timeseries.py`: monthly or annual time series of FATES_VEGC, FATES_GPP and FATES_LAI for
   all members, read straight from the monthly files (no cache). Reads in parallel, one worker per member.
 - `plot_ppe_scatter.py`: end-of-run FATES_VEGC (mean of final 12 months) against each
   Latin-hypercube multiplier, one figure per site with three panels.
 
-Figures in `analysis_ppe/figures/`:
+Figures in `analysis/figures/`:
 
 - Time series: `ppe_<site>_h0a[_annual].png`. Hyytiala and Changbaishan (annual) exist.
 - Scatter: `scatter_<site>_h0a_VEGC_end.png`. Niwot_Ridge, Harvard, Kennedy and Changbaishan exist.
@@ -53,7 +53,7 @@ A full six-site plot pass is not finished yet.
 
 - `config.sh` (`set_lu_nl` takes an optional file argument)
 - `ppe_ninst.sh` (new)
-- `analysis_ppe/` (new)
+- Reorganised folders (`scripts/`, `analysis/`, `params/`, `preprocess/`, `docs/`); the commit that does this is the one that moved these files.
 - This file, and the README update
 
 ## Next steps

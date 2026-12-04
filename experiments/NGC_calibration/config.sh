@@ -34,7 +34,7 @@ LU_NL=(
 )
 
 # ---- PPE ----
-PARAMDIR=$HERE/output_LH
+PARAMDIR=$HERE/params/ensemble
 PARAM_PREFIX=ngc_lh
 PPEDIR=$NORESM/cime/scripts/ppe_NGC
 

@@ -17,7 +17,7 @@
 # FORCE=1 ./ppe.sh submit      submit even if already submitted
 # USE_LU=0 ./ppe.sh create|nl  no FATES land use
 set -euo pipefail
-source "$(dirname "$0")/config.sh"
+source "$(dirname "$0")/../config.sh"
 FORCE=${FORCE:-0}
 
 members() {

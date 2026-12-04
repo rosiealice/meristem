@@ -9,7 +9,7 @@
 #             cases (no build), with the current settings, e.g. land use (USE_LU)
 set -euo pipefail
 CSV=${1:-}
-source "$(dirname "$0")/config.sh"
+source "$(dirname "$0")/../config.sh"
 SUBMIT=${SUBMIT:-0}
 CLONE_FROM=${CLONE_FROM:-}
 if [[ -n $CLONE_FROM && $CLONE_FROM == "$CASE_SUFFIX" ]]; then
