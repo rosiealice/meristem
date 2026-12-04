@@ -50,12 +50,13 @@ base_case() { echo "$BASEDIR/${1}_${CASE_SUFFIX}"; }
 # lu_file <site> luh|lupft
 lu_file() { echo "$DATADIR/$1/fates_${2}_$1.nc"; }
 
-# write the land-use settings for <site> into ./user_nl_clm (replacing any old ones)
+# set_lu_nl <site> [nl_file]: write the land-use settings for <site> into nl_file
+# (default ./user_nl_clm), replacing any old ones
 set_lu_nl() {
-  local site=$1 line
-  sed -i -E '/^ *(use_fates_lupft|use_fates_luh|use_fates_nocomp|use_fates_fixed_biogeog|fates_harvest_mode|fluh_timeseries|flandusepftdat) *=/d' user_nl_clm
+  local site=$1 nl=${2:-user_nl_clm} line
+  sed -i -E '/^ *(use_fates_lupft|use_fates_luh|use_fates_nocomp|use_fates_fixed_biogeog|fates_harvest_mode|fluh_timeseries|flandusepftdat) *=/d' "$nl"
   [[ $USE_LU == 1 ]] || return 0
-  for line in "${LU_NL[@]}"; do echo "$line" >> user_nl_clm; done
-  echo "fluh_timeseries = '$(lu_file "$site" luh)'" >> user_nl_clm
-  echo "flandusepftdat = '$(lu_file "$site" lupft)'" >> user_nl_clm
+  for line in "${LU_NL[@]}"; do echo "$line" >> "$nl"; done
+  echo "fluh_timeseries = '$(lu_file "$site" luh)'" >> "$nl"
+  echo "flandusepftdat = '$(lu_file "$site" lupft)'" >> "$nl"
 }

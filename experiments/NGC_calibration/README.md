@@ -18,7 +18,10 @@ A parameter perturbation ensemble (PPE) of NorESM/CTSM-FATES single-point runs:
 | `param_dir/main.csv`, `lh_config.yaml` | meristem parameter design: Latin hypercube over `fates_mort_ip_size_senescence` ±25%, `fates_mort_bmort` ±50% and `fates_mort_r_size_senescence` ±25%. |
 | `default_fates_param.json` | Default parameters (copy of `fates_params_noresm.json`). |
 | `output_LH/` | Generated parameter files `ngc_lh_0000.json` … `ngc_lh_0009.json`, plus a key. |
-| `analysis/plot_fates_timeseries.py` | Plots FATES_LAI, FATES_GPP and FATES_VEGC time series. |
+| `ppe_ninst.sh` | Multi-instance PPE: one case per site with all 10 members as instances in one job. |
+| `analysis_ppe/plot_ppe_timeseries.py` | Time series of FATES_VEGC, GPP and LAI for all members at each site. |
+| `analysis_ppe/plot_ppe_scatter.py` | End-of-run FATES_VEGC against each parameter multiplier, one figure per site. |
+| `STATUS.md` | Current state of the runs, known issues and next steps. |
 
 ## Workflow
 
@@ -96,6 +99,48 @@ FORCE=1 ./ppe.sh submit    # submit again even if already submitted
 USE_LU=0 ./ppe.sh nl       # remove the land-use settings from existing cases
 ```
 
+### 4. Multi-instance PPE (`ppe_ninst.sh`), one job per site
+
+```bash
+./ppe_ninst.sh create          # create, set up and build <site>_ngc_lh_ninst (one per site)
+./ppe_ninst.sh submit          # submit cases not yet submitted
+./ppe_ninst.sh status          # queue state and last CaseStatus entry per case
+./ppe_ninst.sh resubmit [N]    # continue idle cases from their last restart, RESUBMIT=N
+./ppe_ninst.sh nl              # rewrite per-instance fates_paramfile/land-use settings
+```
+
+- Each case has `--ninst 10 --multi-driver`. Instance `NNNN` uses `user_nl_clm_NNNN`, which points
+  at the NNNN-th parameter file (sorted). `member_map.txt` in the case directory gives the mapping.
+- `NINST_MEM_PER_TASK` (default 8 GB) sets the `preproc` memory request per core.
+  It is applied at setup, so set it before `create`.
+- Output is in `$RUNROOT/<case>/run` and then `$ARCHIVE/<case>/lnd/hist`, named
+  `<case>.clm2_NNNN.h0a.YYYY-MM.nc`.
+- **100-year runs**: `create` sets `STOP_OPTION=nyears STOP_N=50 RESUBMIT=1 CONTINUE_RUN=FALSE
+  JOB_WALLCLOCK_TIME=10:00:00`. Override with `NINST_STOP_N`, `NINST_RESUBMIT`, `NINST_WALLCLOCK`.
+  Cases already created before this change need the same `xmlchange` calls by hand.
+- Throughput: a single-site run wrote about one model year per minute. Ninst runs were much
+  slower (Hyytiala is about 5 to 8 hours per 50 years); the cause is not yet known.
+- Only one job per site should be queued. Check with `squeue -u $USER` before resubmitting.
+
+## Plotting the ninst output
+
+Run the plots on a compute node, not the login node (the login node is shared and slow):
+
+```bash
+module load NCO/5.1.9-iomkl-2022a
+srun -A nn2345k -c 10 -n1 --mem=16G -t 01:00:00 \
+  python3 -u analysis_ppe/plot_ppe_timeseries.py --annual          # all sites in sites.csv
+srun -A nn2345k -c 10 -n1 --mem=16G -t 01:00:00 \
+  python3 -u analysis_ppe/plot_ppe_scatter.py                      # sites with all 1200 months
+```
+
+- Both scripts read the archive and run directories directly. Options: `--sites`, `--years START END`,
+  `--tape`, `--annual` (time series only), `--outdir`.
+- Members are read in parallel (one worker per member, up to 10).
+- Figures are written to `analysis_ppe/figures/`.
+- The scatter script uses the mean of the final 12 monthly values for end-of-run FATES_VEGC.
+- The 100-year settings are now applied by the script. Current status is in [STATUS.md](STATUS.md).
+
 ## Regenerating the parameter files
 
 ```bash
@@ -106,9 +151,8 @@ meristem paramgen lh_config.yaml
 
 ## Plotting
 
-```bash
-python analysis/plot_fates_timeseries.py --dirs <archive/case/lnd/hist> [...] --tape h0a --out fig.png
-```
+For the single-case (`ppe.sh`) output, use `analysis_ppe/plot_ppe_timeseries.py` as above. It reads both
+the ninst and per-member layouts.
 
 ## Notes and caveats
 
