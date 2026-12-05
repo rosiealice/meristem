@@ -45,11 +45,15 @@ def file_year(f):
     return int(re.search(r"\.(\d{4})-\d{2}(-\d{5})?\.nc$", f).group(1))
 
 
-def find_members(site, tape, years):
-    """Return {member_name: [files]} for one site, from either PPE layout."""
+def find_members(site, tape, years, suffix=""):
+    """Return {member_name: [files]} for one site, from either PPE layout.
+
+    suffix selects a variant ensemble, e.g. "_co2x2_cont" for the multi-instance case
+    <site>_ngc_lh_ninst_co2x2_cont.
+    """
     members = defaultdict(dict)  # member -> {basename: path}; run-dir/archive duplicates collapse
 
-    ninst_case = f"{site}_{PREFIX}_ninst"
+    ninst_case = f"{site}_{PREFIX}_ninst{suffix}"
     inst_to_member = {}
     map_file = os.path.join(PPEDIR, ninst_case, "member_map.txt")
     if os.path.exists(map_file):

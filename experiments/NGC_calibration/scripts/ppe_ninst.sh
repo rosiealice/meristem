@@ -11,6 +11,10 @@
 #   ./ppe_ninst.sh status          queue state and last CaseStatus entry per case
 #   ./ppe_ninst.sh nl              rewrite per-instance fates_paramfile/land-use settings
 #
+# VARIANT=co2x2_cont creates a second ensemble per site, named <site>_ngc_lh_ninst_co2x2_cont: it restarts
+# every instance from the 2100-01-01 restarts of the baseline <site>_ngc_lh_ninst case (hybrid run) and
+# sets CCSM_CO2_PPMV=CO2_PPMV (default 734.0, twice the 367.0 ppm default). Run create, then submit.
+#
 # SITES="Hyytiala" limits the sites. FORCE=1 recreates/resubmits. USE_LU=0 turns land use off.
 # 100-year settings: NINST_STOP_N (50), NINST_RESUBMIT (1), NINST_WALLCLOCK (10:00:00).
 # Instance NNNN (user_nl_clm_NNNN) uses the NNNN-th parameter file in sorted order;
@@ -25,21 +29,34 @@ NINST_STOP_OPTION=${NINST_STOP_OPTION:-nyears}
 NINST_STOP_N=${NINST_STOP_N:-50}
 NINST_RESUBMIT=${NINST_RESUBMIT:-1}
 NINST_WALLCLOCK=${NINST_WALLCLOCK:-10:00:00}
+# VARIANT=co2x2_cont: restart from the baseline run at RESTART_DATE with CO2_PPMV (twice the 367.0 default)
+VARIANT=${VARIANT:-}
+RESTART_DATE=${RESTART_DATE:-2100-01-01}
+CO2_PPMV=${CO2_PPMV:-734.0}
 
+case_suffix() { [[ -z $VARIANT ]] && return 0; echo "_$VARIANT"; }
 params() { ls "$PARAMDIR"/${PARAM_PREFIX}_[0-9]*.json; }
 ppe_sites() { if [[ -n ${SITES:-} ]]; then printf '%s\n' $SITES; else sites; fi; }
-case_of() { echo "$PPEDIR/${1}_${PARAM_PREFIX}_ninst"; }
+case_of() { echo "$PPEDIR/${1}_${PARAM_PREFIX}_ninst$(case_suffix)"; }
+baseline_case_of() { echo "$PPEDIR/${1}_${PARAM_PREFIX}_ninst"; }
 in_queue() { squeue -h -u "$USER" -o %j | grep -qx "run.$(basename "$1")"; }
 
 # per-instance user_nl_clm_NNNN: parameter file and land use; writes member_map.txt
 write_nl() {
-  local site=$1 i=0 f nl
+  local site=$1 i=0 f nl base_rundir
   : > member_map.txt
+  if [[ $VARIANT == co2x2_cont ]]; then
+    base_rundir=$(cd "$(baseline_case_of "$site")" && ./xmlquery RUNDIR --value)
+  fi
   for f in $(params); do
     i=$((i + 1))
     nl=$(printf 'user_nl_clm_%04d' $i)
     sed -i '/^ *fates_paramfile/d' "$nl"
     echo "fates_paramfile = '$f'" >> "$nl"
+    if [[ $VARIANT == co2x2_cont ]]; then
+      sed -i '/^ *finidat/d' "$nl"
+      echo "finidat = '$base_rundir/$(basename "$(baseline_case_of "$site")").clm2_$(printf '%04d' $i).r.$RESTART_DATE-00000.nc'" >> "$nl"
+    fi
     set_lu_nl "$site" "$nl"
     printf '%04d %s\n' $i "$(basename "$f")" >> member_map.txt
   done
@@ -66,6 +83,12 @@ create() {
       ./xmlchange CONTINUE_RUN=FALSE
       ./xmlchange JOB_WALLCLOCK_TIME=$NINST_WALLCLOCK
       ./xmlchange MEM_PER_TASK=$NINST_MEM_PER_TASK
+      if [[ $VARIANT == co2x2_cont ]]; then
+        base_rundir=$(cd "$(baseline_case_of "$site")" && ./xmlquery RUNDIR --value)
+        ./xmlchange CCSM_CO2_PPMV=$CO2_PPMV
+        ./xmlchange RUN_TYPE=hybrid,RUN_REFCASE=$(basename "$(baseline_case_of "$site")"),RUN_REFDATE=$RESTART_DATE
+        ./xmlchange RUN_REFTOD=00000,RUN_REFDIR=$base_rundir
+      fi
       ./case.setup
       for nl in user_nl_clm_[0-9]*; do
         if ! grep -q "^ *fsurdat" "$nl"; then
@@ -145,5 +168,5 @@ case ${1:-} in
   submit) submit ;;
   resubmit) resubmit "${2:-}" ;;
   status) status ;;
-  *) sed -n '2,17p' "$0"; exit 1 ;;
+  *) sed -n '2,21p' "$0"; exit 1 ;;
 esac
