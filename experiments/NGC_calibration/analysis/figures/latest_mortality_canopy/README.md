@@ -5,6 +5,10 @@ directory to regenerate these figures. Each uses the latest available member
 0001 restart across the baseline and APPF mortality cases; dates and case
 names are listed in `index.csv`.
 
+The title locations come from `analysis/canopy_site_locations.csv`, based on
+the experiment's site lists. Coordinates for the regrowth sites are approximate
+and have not been checked against tower metadata.
+
 Rows show the five land-use labels. Within each row, patches are ordered by
 no-competition PFT label, then by increasing age. Background colour indicates
 the patch PFT label; rectangles indicate actual layer-1 cohort PFT, crown

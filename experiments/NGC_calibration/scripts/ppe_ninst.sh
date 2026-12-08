@@ -95,7 +95,7 @@ create() {
           surf=$(basename "$(ls "$DATADIR/$site"/surfdata_*.nc | head -n 1)")
           echo "fsurdat = '\$CLM_USRDAT_DIR/$surf'" >> "$nl"
         fi
-        grep -q "^ *hist_fincl1" "$nl" || echo "hist_fincl1 = $HIST_FINCL1" >> "$nl"
+        grep -q "^ *hist_f1" "$nl" || echo "hist_fincl1 = $HIST_FINCL1" >> "$nl"
       done
       write_nl "$site"
       ./case.build

@@ -1,0 +1,5 @@
+parameter_name,category,subcategory,coord,strategy,param_type,group_name,slice_index,slice_dim,base_params,root_param,precision,param_min,param_max,units,long_name
+fates_recruit_init_density,recruitment,seeding,['fates_pft'],uniform,default,,,,,,,pft,pft,stems/m2,initial seedling density for a cold-start near-bare-ground simulation
+fates_recruit_seed_germination_rate,recruitment,seeding,['fates_pft'],uniform,default,,,,,,,pft,pft,yr-1,fraction of seeds that germinate per year
+fates_allom_d2ca_coefficient_max,allometry,allometry,['fates_pft'],uniform,default,d2ca,,,,,,pft,pft,m2 cm^(-1/beta),max (savanna) dbh to area multiplier factor
+fates_allom_d2ca_coefficient_min,allometry,allometry,['fates_pft'],uniform,default,d2ca,,,,,,pft,pft,m2 cm^(-1/beta),min (forest) dbh to area multiplier factor

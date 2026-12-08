@@ -1,5 +1,151 @@
 # NGC_calibration status (2026-12-05, 22:30)
 
+## Mortality APPF snapshots (2026-12-07)
+
+New `<site>_ngc_lh_ninst_appf` hybrid cases ran for one month from the
+latest complete ten-member baseline restart, with `FATES_VEGC_APPF` and
+`FATES_PATCHAREA_APPF` on the monthly history tape. These are new hybrid
+initializations, not bit-for-bit continuations of the original cases.
+All 160 outputs were checked for both fields and for consistency between
+summed APPF biomass and site VEGC.
+
+- Hyytiala and the ten available newer sites: January 2100.
+- Hurdal, Niwot Ridge, Harvard, Kennedy and Changbaishan: January 2250.
+- Xishuangbanna and CA-Obs were skipped: neither has a baseline mortality
+  case or restart.
+- The new cases share the separately compiled and tested executable in
+  `/cluster/work/users/rosief/noresm/Norunda_ngc_lh_ninst_appf/bld`; original
+  cases and their executables were not changed.
+
+Generate member 0001 PFT-age and GAMI–CCI comparisons for both site groups:
+
+```bash
+python analysis/plot_seed_pft_age_gami.py --ensemble mortality \
+  --gami-binned-dir /cluster/work/users/rosief/regrowth_fit_seed \
+  --gami-fits /cluster/work/users/rosief/regrowth_fit_seed/regrowth_fits.csv \
+  --original-gami-binned-dir /cluster/work/users/rosief/regrowth_fit \
+  --original-gami-fits /cluster/work/users/rosief/regrowth_fit/regrowth_fits.csv
+```
+
+PFT curves use VEGC divided by PFT-present patch area, joined across empty
+bins. Their above-ground values are approximate: the woody above-ground fraction
+is applied to all vegetation carbon. The direct site above-ground time series
+uses the original baseline through the year before the restart and the new
+hybrid snapshot at the endpoint; simulation year 2000 is aligned to age zero.
+
+For an independent check of the binning, run:
+
+```bash
+python analysis/plot_mortality_restart_pft.py
+```
+
+The resulting `mortality_*_restart_patch_vs_appf_*.png` figures compare
+individual restart patches at their actual ages with the preceding monthly
+APPF ratios at bin lower bounds. Restart points are not joined; history points
+are joined across gaps. Larger restart markers indicate larger patches.
+The restart is instantaneous, whereas APPF is a monthly average, and
+PFT-present area counts an entire patch even when the PFT is scarce. The
+above-ground variant multiplies total vegetation C by the woody fraction and
+is therefore approximate; it also overlays GAMI–CCI observations and fits per
+land area, which are not PFT-specific. Individual patch values are also in
+`analysis/figures/mortality_restart_patch_pft_values.csv`.
+
+For original-site top-canopy cover by individual restart patch, run
+`python analysis/plot_mortality_restart_canopy.py`. It sums cohort crown area
+in canopy layer 1 by PFT and divides by the whole patch area; zero-cohort
+patches are included. PFTs present only in lower layers contribute zero.
+This is FATES top-layer crown footprint, not satellite tree-cover fraction;
+the APPF canopy history diagnostic sums across layers and is not overlaid.
+
+Run `python analysis/plot_ensemble_restart_regrowth.py` to compare unbinned
+restart patch points for all ten seed and mortality members. Each ensemble
+uses its latest restart date common to all ten members, so dates can differ.
+Above-ground PFT carbon is reconstructed as leaf carbon plus the PFT's woody
+above-ground fraction times sapwood, structural and storage carbon, following
+the site above-ground history diagnostic. Points use fixed sizes and represent
+PFT carbon per entire patch area. The source values and member IDs are saved
+in `analysis/figures/ensemble_restart_aboveground_patch_values.csv`.
+
+Run `python analysis/plot_mortality_restart_ip_size.py` for mortality-only
+restart plots coloured by member's shared `fates_mort_ip_size_senescence`
+multiplier relative to PFT defaults. The discrete colour scale is ordered by
+multiplier, not spaced proportionally; marker shapes indicate PFT. For PFTs
+without an ip_size parameter, colour still identifies the ensemble member.
+
+Run `python analysis/plot_mortality_restart_cohort_height.py` to plot restart
+cohort heights against patch age for mortality member 0001, PFTs 1–6. Each
+fixed-size point is one cohort, not weighted by abundance or patch area; colours
+indicate PFT. Dates are the latest common to all ten members and can differ by
+site. The underlying data are in
+`analysis/figures/mortality_restart_cohort_height_0001.csv`.
+Add `--p95` to create separate figures with a per-patch tree-count-weighted
+95th percentile over PFTs 1–6. This is the lowest cohort height whose cumulative
+tree count reaches 95% of the patch's tree count, without interpolation.
+Patches without a positive tree count have no percentile. The percentile values
+and tree counts are saved in
+`analysis/figures/mortality_restart_patch_height_p95_0001.csv`.
+Use `--crown-p95` to compare the tree-count P95 with crown-only and whole-patch
+area-weighted P95 heights. Both use top-layer tree cohorts (PFTs 1–6), to
+avoid counting overlapping lower-layer crowns. `fates_cohort_area` is the area
+of the entire cohort and already incorporates plant abundance. The whole-patch
+metric assigns zero height to the patch area without a top-layer tree crown,
+including bare ground and any non-tree cover; the crown-only percentile excludes
+this area. A patch with no top-layer tree crowns has no crown-only percentile.
+Values are in `analysis/figures/mortality_restart_patch_height_crown_p95_0001.csv`.
+Use `--p95-comparison` for separate plots showing only the tree-count and
+whole-patch P95 values, without individual cohorts or the crown-only P95.
+Run `python analysis/plot_niwot_cohort_height_histograms.py` for Niwot Ridge
+member 0001 cohort-height histograms by the parameter file's patch-age
+classes. Each cohort counts once, irrespective of plant abundance or patch
+area; classes without tree cohorts are labelled.
+Use `python analysis/plot_niwot_patch_height_histograms.py` for separate
+histograms of individual patches, ordered by actual patch age. The vertical
+axis is tree density per hectare per 2 m height bin, using cohort plant counts
+divided by patch area. It uses a shared logarithmic scale; zero-density bins
+are omitted.
+Run `python analysis/plot_niwot_cohort_crowns.py` for individual-patch
+cohort rectangles: each uses restart cohort crown area as its width and spans
+75–100% of cohort height vertically. All start at x=0, so overlap is schematic,
+not the model's spatial arrangement; all canopy layers are included. Horizontal
+scales vary by patch.
+Add `--stacked` to place rectangles consecutively within each canopy layer,
+ordered tallest first; each layer restarts at zero and the placement is
+schematic. The accompanying CSV records each layer and rectangle's left edge.
+Add `--layer-mean` alongside `--stacked` to show the top-layer tree-cohort
+height weighted by cohort crown area. This is a mean over tree-covered
+top-layer area and excludes any area without a tree crown. It is undefined
+for patches without a positive top-layer tree crown area.
+Add `--land-use` to `--stacked --layer-mean` to show primary and secondary
+patches in separate rows, with patch area inside each panel. Patches with other
+land-use labels are omitted; the labels come from `fates_patchdistturbcat`.
+Use `--site Hurdal` to plot Hurdal instead of Niwot Ridge. Use `--restart PATH`
+to plot a specific member 0001 restart for the selected site; output
+filenames include its case and date. Patch indices are snapshot-local and do
+not establish patch identity across restarts. Panels show tree cohorts only,
+so a panel with no trees may still contain non-tree cohorts.
+Add `--area-proportional` with `--stacked --layer-mean --land-use` to join
+patches by land-use category using one common area scale for both rows. Patch
+positions and areas are also saved in a CSV; horizontal crown placements are
+still schematic, and small patches can be difficult to see.
+Add `--pft-background` to shade each patch by its restart no-competition PFT
+label and label patch age above it. Tree bars use their actual cohort PFT,
+which can differ from the patch label. The patch table includes land-use and
+no-competition PFT labels and geometry.
+Add `--all-cohorts` to the PFT-shaded plot to include non-tree cohorts. The
+blue mean line remains a tree-only top-layer mean, including in mixed patches.
+Add `--slide` for a 16:9 figure with larger text, vertical land-use labels and
+leader lines connecting age labels to narrow patches.
+Add `--other-land-use` to the slide plot for rangeland, pasture and cropland
+rows, using the largest land-use category as the common area scale. The
+no-competition bare-ground label is not a land-use category and is excluded.
+Use `--all-land-use` instead of `--other-land-use` to show all five categories
+on one figure without age labels. Patch and cohort widths are fractions of
+the total restart patch area (including bare ground); the shared x-axis ends at
+the largest category total rather than one.
+Add `--top-layer-only` to plot only canopy-layer-1 cohorts, with pasture and
+cropland sharing a 0–2 m height scale. The script rejects a layer-1 cohort
+taller than 2 m in those categories rather than silently clipping it.
+
 ## Experiment
 
 Latin-hypercube FATES PPE (10 members) at six tower sites, CRUJRA forcing, land use on.
@@ -102,7 +248,7 @@ Timing: 10 cores on one node made Changbaishan's 12,000 monthly files take about
 Intended to restart from the 2100-01-01 end state of each baseline member and double CO2 (734 ppm), for 100 more years.
 Cases are `<site>_ngc_lh_ninst_co2x2_cont`.
 
-Create command (run from `scripts/`; log at `/cluster/work/users/rosief/create_co2x2_cont.log`):
+Create command (run from `scripts/`; log at `/cluster/work/users/rosief/ngc_calibration_logs/create_co2x2_cont.log`):
 
 ```bash
 VARIANT=co2x2_cont ./ppe_ninst.sh create
@@ -116,6 +262,52 @@ Status:
 - Hyytiala and Changbaishan variants were running at the last check. Hurdal and Kennedy were compressing.
   Harvard and Niwot_Ridge were not in the queue; their status is unverified.
 - Do not cancel these jobs without asking. Their run directories and archives need clearing before a clean restart from 2100.
+
+## Seeding PPE (10 members, 10 sites)
+
+Latin-hypercube PPE over seeding and allometry parameters, for the ten ninst sites (Duke, Bawangling,
+Dinghushan, Ailaoshan, Norunda, Sodankyla, Hyltemossa, Ordway, Talladega, JonesCenter).
+
+- Parameters: `fates_recruit_init_density`, `fates_recruit_seed_germination_rate` (per PFT),
+  `fates_allom_d2ca_coefficient_max` and `_min` (per PFT). Each bound is 0.5× to 2× the default in
+  `params/default_fates_param.json`.
+- `d2ca_max` and `d2ca_min` share one LH dimension (`group_name=d2ca` in `params/seed_param_dir/main.csv`),
+  so they are always equal. Verified in all 10 members. The LH key has 3 dimensions.
+- Member files: `params/ensemble_seed/ngc_seed_0000–0009.json`, key `ngc_seed_key.csv`, config `params/ngc_seed_config.yaml` (seed 20260101).
+- Cases: `<site>_ngc_seed_ninst` in `cime/scripts/ppe_NGC/`. Parameter files were set with
+  `CSV=sites_regrowth.csv PARAMDIR=$PWD/params/ensemble_seed PARAM_PREFIX=ngc_seed ./scripts/ppe_ninst.sh nl`.
+- The clones were missing the hidden `.case.run` batch scripts, so `./case.setup` was run in each clone first.
+  Without it, `case.submit` fails with "Do not know about batch job case.run".
+- Submitted 2026-12-05 (submit log `/cluster/work/users/rosief/ngc_calibration_logs/submit_seed_all.log`). Job IDs for `case.run`:
+
+| Site | case.run job |
+|---|---|
+| Duke | 1856681 |
+| Bawangling | 1856684 |
+| Dinghushan | 1856687 |
+| Ailaoshan | 1856690 |
+| Norunda | 1856693 |
+| Sodankyla | 1856696 |
+| Hyltemossa | 1856699 |
+| Ordway | 1856702 |
+| Talladega | 1856705 |
+| JonesCenter | 1856708 |
+
+Each case's `st_archive` and `compress` are chained with `afterok` dependencies. Run status not yet checked.
+
+## Crash history (ninst LH runs)
+
+The ninst runs crashed repeatedly. Causes found and fixed:
+- Clone datm streams still pointed at Duke forcing files. Fixed in `user_nl_datm_streams_*`, `Buildconf/datmconf`, and the run directories.
+- Clones kept Duke's `PTS_LON`/`PTS_LAT` because `create_clone` does not run `user_mods/shell_commands`. Fixed per site. Surface-domain mismatch errors come from this (`surfrdMod.F90:122`).
+- Current status of the ninst jobs is not confirmed in this update.
+
+## APPF history outputs (FATES)
+
+- `FATES_PATCHAREA_APPF`, `FATES_LAI_APPF` and `FATES_CANOPYAREA_APPF` were added to
+  `FatesHistoryInterfaceMod.F90` and committed locally as `53773560` on branch `extra_appf-history-outputs`.
+- They are registered only in NOCOMP fixed-biogeography mode, so they do not appear in the PPE output yet.
+- Push to `rosiefisher` failed with a VS Code credential-socket error. Not pushed.
 
 ## Commit state
 

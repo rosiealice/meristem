@@ -1,5 +1,6 @@
 """Animate the all-land-use layer-1 canopy plot through the restarts in run directories.
 
+For standard Noresm runs, archived restarts are included alongside the run directory.
 Each run directory gives one looping GIF of one ensemble member. Axis limits and the
 legend are fixed across frames, and frames are subsampled if needed so the loop lasts
 about ``--duration`` seconds without frame delays below the 20 ms that viewers honour.
@@ -26,6 +27,7 @@ from restart_crown_data import read_cohorts
 
 
 NORESM = Path("/cluster/work/users/rosief/noresm")
+ARCHIVE = Path("/cluster/work/users/rosief/archive")
 DEFAULT_PATTERN = "*_ngc_lh_1850extremes_retry1"
 OUTPUT = Path(__file__).resolve().parent / "figures" / "restart_canopy_gifs"
 MIN_FRAME_MS = 20
@@ -36,16 +38,23 @@ SETTLE_SECONDS = 120
 def find_restarts(rundir, member):
     pattern = re.compile(rf"(.+)\.clm2_{member:04d}\.r\.(\d{{4}}-\d{{2}}-\d{{2}}-\d{{5}})\.nc")
     found = {}
-    for path in rundir.glob(f"*.clm2_{member:04d}.r.*.nc"):
-        match = pattern.fullmatch(path.name)
-        if match and time.time() - path.stat().st_mtime > SETTLE_SECONDS:
-            found.setdefault(match[1], []).append((match[2], path))
+    file_pattern = f"*.clm2_{member:04d}.r.*.nc"
+    sources = []
+    if rundir.name == "run" and rundir.parent.parent == NORESM:
+        sources.append((ARCHIVE / rundir.parent.name / "rest").glob(f"*/{file_pattern}"))
+    sources.append(rundir.glob(file_pattern))
+    for paths in sources:
+        for path in paths:
+            match = pattern.fullmatch(path.name)
+            if match and time.time() - path.stat().st_mtime > SETTLE_SECONDS:
+                # Settled run-directory files take precedence over archived duplicates.
+                found.setdefault(match[1], {})[match[2]] = path
     if len(found) > 1:
         raise ValueError(f"{rundir}: restarts from several cases: {', '.join(sorted(found))}")
     if not found:
         return None, []
     (case, restarts), = found.items()
-    return case, sorted(restarts)
+    return case, sorted(restarts.items())
 
 
 def site_for_case(case, locations):

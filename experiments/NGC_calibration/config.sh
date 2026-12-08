@@ -34,8 +34,8 @@ LU_NL=(
 )
 
 # ---- PPE ----
-PARAMDIR=$HERE/params/ensemble
-PARAM_PREFIX=ngc_lh
+PARAMDIR=${PARAMDIR:-$HERE/params/ensemble}
+PARAM_PREFIX=${PARAM_PREFIX:-ngc_lh}
 PPEDIR=$NORESM/cime/scripts/ppe_NGC
 
 [[ $CSV = /* ]] || CSV=$PWD/$CSV

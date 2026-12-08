@@ -79,9 +79,11 @@ For each case `<case>` and member `<mmmm>` in `--outdir`:
 ## Notes and caveats
 
 - **Restart selection**: the script reads `<case>.clm2_<member>.r.<date>.nc` files in the
-  run directory. Files modified in the last 2 minutes are skipped because the model may
-  still be writing them; re-run later to add new years. Run directories without restarts
-  are skipped with a message.
+  run directory. For directories under `/cluster/work/users/rosief/noresm/<case>/run`, it
+  also reads `/cluster/work/users/rosief/archive/<case>/rest/*/`. A settled run-directory
+  file takes precedence when both contain the same date. Files modified in the last 2
+  minutes are skipped because the model may still be writing them; re-run later to add
+  new years. Run directories without restarts are skipped with a message.
 - **Site name**: the site is matched from the case-name prefix against
   `canopy_site_locations.csv`, which also supplies the country and coordinates in the title.
 - **Minimum crown width**: each illustrated crown is at least 1% of the x-axis range

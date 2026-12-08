@@ -8,7 +8,7 @@ from unittest.mock import patch
 import matplotlib.pyplot as plt
 import netCDF4
 
-from plot_latest_mortality_crowns import latest_member_restart
+from plot_latest_mortality_crowns import latest_member_restart, read_site_locations
 from plot_niwot_cohort_crowns import patch_positions, plot_area_proportional, read_nocomp_pft
 from restart_crown_data import read_cohorts
 
@@ -59,6 +59,18 @@ class LatestCanopyTests(unittest.TestCase):
             self.assertEqual([point[3] for point in all_cohorts], [2, 13])
             self.assertEqual(read_nocomp_pft(path, 2), {1: 2, 2: 14})
 
+    def test_site_locations_reject_duplicate_and_invalid_coordinates(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "locations.csv"
+            path.write_text("site,lat,lon,country\nA,40.0329,-105.5464,USA\n")
+            self.assertEqual(read_site_locations(path), {"A": ("USA", 40.0329, -105.5464)})
+            path.write_text("site,lat,lon,country\nA,40,1,USA\nA,41,2,USA\n")
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                read_site_locations(path)
+            path.write_text("site,lat,lon,country\nA,91,1,USA\n")
+            with self.assertRaisesRegex(ValueError, "invalid"):
+                read_site_locations(path)
+
     def test_top_layer_only_and_grid_fraction(self):
         patches = [(1, 0, 1)] + [(index, index, 2) for index in range(2, 7)]
         labels = {index: index - 1 for index in range(1, 7)}
@@ -93,6 +105,25 @@ class LatestCanopyTests(unittest.TestCase):
             points.append((5, 3, 5, 2, 2.01, 1, 0.1, 1))
             with self.assertRaisesRegex(ValueError, "Pasture.*taller than 2 m"):
                 plot_area_proportional(*args, group_pft=True)
+
+    def test_location_is_next_to_title_without_changing_plot_height(self):
+        patches = [(1, 0, 10)]
+        points = [(1, 1, 0, 2, 10, 1, 5, 1)]
+        with TemporaryDirectory() as directory:
+            with patch.object(plt, "close"), patch("matplotlib.figure.Figure.savefig"):
+                plot_area_proportional("Test_Site", "2100-01-01", "case", "", patches,
+                                       {1: 1}, points, Path(directory), {1: 2},
+                                       True, True, False, True, True,
+                                       location=("USA", 40.0329, -105.5464))
+            fig = plt.gcf()
+            try:
+                title, location = fig.texts[-2:]
+                self.assertEqual(title.get_text(), "Test Site")
+                self.assertEqual(location.get_text(), "USA · 40.0329°N, 105.5464°W")
+                self.assertEqual(title.get_position()[1], location.get_position()[1])
+                self.assertAlmostEqual(fig.subplotpars.top, 0.92)
+            finally:
+                plt.close(fig)
 
 
 if __name__ == "__main__":
