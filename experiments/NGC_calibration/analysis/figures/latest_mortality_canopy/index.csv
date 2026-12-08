@@ -1,0 +1,17 @@
+site,case,restart_date,member,figure,patch_table
+Ailaoshan,Ailaoshan_ngc_lh_ninst_appf,2200-02-01-00000,1,Ailaoshan_mortality_0001_canopy_2200-02-01.png,Ailaoshan_mortality_0001_canopy_2200-02-01_patches.csv
+Bawangling,Bawangling_ngc_lh_ninst_appf,2200-02-01-00000,1,Bawangling_mortality_0001_canopy_2200-02-01.png,Bawangling_mortality_0001_canopy_2200-02-01_patches.csv
+Changbaishan,Changbaishan_ngc_lh_ninst_appf,2250-02-01-00000,1,Changbaishan_mortality_0001_canopy_2250-02-01.png,Changbaishan_mortality_0001_canopy_2250-02-01_patches.csv
+Dinghushan,Dinghushan_ngc_lh_ninst_appf,2200-02-01-00000,1,Dinghushan_mortality_0001_canopy_2200-02-01.png,Dinghushan_mortality_0001_canopy_2200-02-01_patches.csv
+Duke,Duke_ngc_lh_ninst_appf,2200-02-01-00000,1,Duke_mortality_0001_canopy_2200-02-01.png,Duke_mortality_0001_canopy_2200-02-01_patches.csv
+Harvard,Harvard_ngc_lh_ninst_appf,2250-02-01-00000,1,Harvard_mortality_0001_canopy_2250-02-01.png,Harvard_mortality_0001_canopy_2250-02-01_patches.csv
+Hurdal,Hurdal_ngc_lh_ninst_appf,2250-02-01-00000,1,Hurdal_mortality_0001_canopy_2250-02-01.png,Hurdal_mortality_0001_canopy_2250-02-01_patches.csv
+Hyltemossa,Hyltemossa_ngc_lh_ninst_appf,2200-02-01-00000,1,Hyltemossa_mortality_0001_canopy_2200-02-01.png,Hyltemossa_mortality_0001_canopy_2200-02-01_patches.csv
+Hyytiala,Hyytiala_ngc_lh_ninst_appf,2100-02-01-00000,1,Hyytiala_mortality_0001_canopy_2100-02-01.png,Hyytiala_mortality_0001_canopy_2100-02-01_patches.csv
+JonesCenter,JonesCenter_ngc_lh_ninst_appf,2200-02-01-00000,1,JonesCenter_mortality_0001_canopy_2200-02-01.png,JonesCenter_mortality_0001_canopy_2200-02-01_patches.csv
+Kennedy,Kennedy_ngc_lh_ninst_appf,2250-02-01-00000,1,Kennedy_mortality_0001_canopy_2250-02-01.png,Kennedy_mortality_0001_canopy_2250-02-01_patches.csv
+Niwot_Ridge,Niwot_Ridge_ngc_lh_ninst_appf,2250-02-01-00000,1,Niwot_Ridge_mortality_0001_canopy_2250-02-01.png,Niwot_Ridge_mortality_0001_canopy_2250-02-01_patches.csv
+Norunda,Norunda_ngc_lh_ninst_appf,2200-02-01-00000,1,Norunda_mortality_0001_canopy_2200-02-01.png,Norunda_mortality_0001_canopy_2200-02-01_patches.csv
+Ordway,Ordway_ngc_lh_ninst_appf,2200-02-01-00000,1,Ordway_mortality_0001_canopy_2200-02-01.png,Ordway_mortality_0001_canopy_2200-02-01_patches.csv
+Sodankyla,Sodankyla_ngc_lh_ninst_appf,2200-02-01-00000,1,Sodankyla_mortality_0001_canopy_2200-02-01.png,Sodankyla_mortality_0001_canopy_2200-02-01_patches.csv
+Talladega,Talladega_ngc_lh_ninst_appf,2200-02-01-00000,1,Talladega_mortality_0001_canopy_2200-02-01.png,Talladega_mortality_0001_canopy_2200-02-01_patches.csv
