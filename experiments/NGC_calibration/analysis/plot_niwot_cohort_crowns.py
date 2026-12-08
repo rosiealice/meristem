@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import os
 from pathlib import Path
 import re
 
@@ -109,7 +110,14 @@ def slide_age_positions(ax, group, max_area, fontsize):
 def plot_area_proportional(site, date, case, restart_suffix, patches, labels, points, outdir,
                            nocomp_pfts=None, include_non_trees=False, slide=False,
                            other_land_use=False, all_land_use=False, top_layer_only=False,
-                           output_stem=None, group_pft=False):
+                           output_stem=None, group_pft=False, location=None,
+                           height_limit=None, x_limit=None, legend_pfts=None,
+                           date_label=False, return_figure=False):
+    """Draw the area-proportional patch plot.
+
+    ``height_limit``, ``x_limit`` and ``legend_pfts`` fix the axes and legend (e.g. for
+    animation frames); ``return_figure`` skips writing the PNG and patch table.
+    """
     categories = ({**LAND_USE, **OTHER_LAND_USE} if all_land_use
                   else OTHER_LAND_USE if other_land_use else LAND_USE)
     if group_pft and nocomp_pfts is None:
@@ -129,7 +137,10 @@ def plot_area_proportional(site, date, case, restart_suffix, patches, labels, po
     if not np.isfinite(grid_area) or grid_area <= 0:
         raise ValueError(f"{site}: invalid grid-cell patch area")
     area_scale = 1 / grid_area if all_land_use else 1
-    height_limit = max(point[4] for point in points) * 1.08
+    if height_limit is None:
+        height_limit = max(point[4] for point in points) * 1.08
+    if x_limit is None:
+        x_limit = max_area * area_scale
     styles = ("solid", "dashed", "dotted", "dashdot")
     layers = sorted({point[7] for point in points})
     layer_styles = {layer: styles[index % len(styles)] for index, layer in enumerate(layers)}
@@ -161,7 +172,8 @@ def plot_area_proportional(site, date, case, restart_suffix, patches, labels, po
     if output_stem is not None:
         path_prefix = output_stem
     table_path = outdir / f"{path_prefix}_patches.csv"
-    with table_path.open("w", newline="") as fh:
+    with (open(os.devnull, "w") if return_figure
+          else table_path.open("w", newline="")) as fh:
         writer = csv.writer(fh, lineterminator="\n")
         header = ("site", "restart_date", "member", "land_use", "patch_index",
                   "patch_age_years", "patch_area_m2", "left_m2", "right_m2",
@@ -172,7 +184,7 @@ def plot_area_proportional(site, date, case, restart_suffix, patches, labels, po
                            if all_land_use else ())
                         + (("plotted_layer1_cohort_count",) if top_layer_only else ()))
         for ax, (name, group) in zip(axes, groups.items()):
-            ax.set_xlim(0, max_area * area_scale)
+            ax.set_xlim(0, x_limit)
             if top_layer_only and name in ("Pasture", "Cropland"):
                 ax.set_ylim(0, 2)
             else:
@@ -261,6 +273,8 @@ def plot_area_proportional(site, date, case, restart_suffix, patches, labels, po
             and (not top_layer_only or point[7] == 1)}
     if nocomp_pfts is not None:
         pfts.update(nocomp_pfts[patch[0]] for group in groups.values() for patch, _ in group)
+    if legend_pfts is not None:
+        pfts = set(legend_pfts)
     handles = [Patch(facecolor=matplotlib.colors.to_rgba(colors[pft - 1], 0.48),
                      edgecolor=colors[pft - 1], label=f"PFT {pft}")
                for pft in sorted(pfts) if pft]
@@ -289,8 +303,20 @@ def plot_area_proportional(site, date, case, restart_suffix, patches, labels, po
                 if nocomp_pfts is not None else
                 "Patch widths use a common area scale; within-layer crown positions are schematic")
     if slide:
-        fig.suptitle(site.replace("_", " "), fontsize=50 if top_layer_only else 56,
-                     fontweight="bold", y=0.99)
+        if location is None:
+            fig.suptitle(site.replace("_", " "), fontsize=50 if top_layer_only else 56,
+                         fontweight="bold", y=0.99)
+        else:
+            country, lat, lon = location
+            coordinates = (f"{abs(lat):.8g}°{'N' if lat >= 0 else 'S'}, "
+                           f"{abs(lon):.8g}°{'E' if lon >= 0 else 'W'}")
+            fig.text(0.49, 0.97, site.replace("_", " "), ha="right", va="center",
+                     fontsize=50 if top_layer_only else 56, fontweight="bold")
+            fig.text(0.505, 0.97, f"{country} · {coordinates}", ha="left", va="center",
+                     fontsize=27)
+        if date_label:
+            fig.text(0.98, 0.97, date[:10], ha="right", va="center", fontsize=34,
+                     fontweight="bold", family="monospace")
         if not all_land_use:
             detail = ("Patches: no-comp PFT then age; bars: cohort PFT" if group_pft else
                       "Patch age (years); backgrounds: no-comp PFT; bars: cohort PFT")
@@ -300,6 +326,8 @@ def plot_area_proportional(site, date, case, restart_suffix, patches, labels, po
         fig.suptitle(f"{site.replace('_', ' ')} — mortality member {MEMBER:04d}, {case}, "
                      f"restart {date[:10]}\n{subtitle}",
                      fontsize=14)
+    if return_figure:
+        return fig
     path = outdir / f"{path_prefix}.png"
     fig.savefig(path, dpi=150)
     plt.close(fig)
