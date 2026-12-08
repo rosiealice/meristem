@@ -112,11 +112,14 @@ def plot_area_proportional(site, date, case, restart_suffix, patches, labels, po
                            other_land_use=False, all_land_use=False, top_layer_only=False,
                            output_stem=None, group_pft=False, location=None,
                            height_limit=None, x_limit=None, legend_pfts=None,
-                           date_label=False, return_figure=False):
+                           date_label=False, return_figure=False, draw_cohort=None,
+                           shortest_first=False):
     """Draw the area-proportional patch plot.
 
     ``height_limit``, ``x_limit`` and ``legend_pfts`` fix the axes and legend (e.g. for
     animation frames); ``return_figure`` skips writing the PNG and patch table.
+    ``draw_cohort(ax, x, width, point, color)`` replaces the default cohort box.
+    ``shortest_first`` stacks cohorts within a patch from shortest to tallest.
     """
     categories = ({**LAND_USE, **OTHER_LAND_USE} if all_land_use
                   else OTHER_LAND_USE if other_land_use else LAND_USE)
@@ -229,11 +232,16 @@ def plot_area_proportional(site, date, case, restart_suffix, patches, labels, po
                                        facecolor=background,
                                        edgecolor="0.25", linewidth=1.2 if slide else 0.65, zorder=1))
                 offsets = {}
-                for point in sorted(shown_cohorts, key=lambda p: (p[7], -p[4], p[1])):
+                for point in sorted(shown_cohorts, key=lambda p: (
+                        p[7], p[4] if shortest_first else -p[4], p[1])):
                     _, _, _, pft, height, _, crown_area, layer = point
                     left = offsets.get(layer, 0.0)
                     offsets[layer] = left + crown_area
                     color = colors[pft - 1]
+                    if draw_cohort is not None:
+                        draw_cohort(ax, (patch_left + left) * area_scale,
+                                    crown_area * area_scale, point, color)
+                        continue
                     ax.add_patch(Rectangle(((patch_left + left) * area_scale, 0.75 * height),
                                            crown_area * area_scale, 0.25 * height,
                                            facecolor=matplotlib.colors.to_rgba(

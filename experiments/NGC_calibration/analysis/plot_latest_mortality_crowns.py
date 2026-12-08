@@ -11,6 +11,21 @@ from restart_crown_data import MEMBER, ROOT, available_restarts, read_cohorts
 
 SUFFIXES = ("ngc_lh_ninst", "ngc_lh_ninst_appf")
 OUTPUT = Path(__file__).resolve().parent / "figures" / "latest_mortality_canopy"
+LOCATIONS = Path(__file__).resolve().parent / "canopy_site_locations.csv"
+
+
+def read_site_locations(path):
+    locations = {}
+    with path.open(newline="") as fh:
+        for row in csv.DictReader(fh):
+            site = row["site"].strip()
+            country = row["country"].strip()
+            lat, lon = float(row["lat"]), float(row["lon"])
+            if (not site or not country or site in locations
+                    or not -90 <= lat <= 90 or not -180 <= lon <= 180):
+                raise ValueError(f"{path}: invalid or duplicate location for {site!r}")
+            locations[site] = (country, lat, lon)
+    return locations
 
 
 def latest_member_restart(site):
@@ -34,6 +49,10 @@ def main():
                 sites.add(case.name[:-(len(suffix) + 1)])
     if not sites:
         raise FileNotFoundError(f"No mortality cases found in {ROOT}")
+    locations = read_site_locations(LOCATIONS)
+    missing = sites - locations.keys()
+    if missing:
+        raise ValueError(f"Missing site locations in {LOCATIONS}: {', '.join(sorted(missing))}")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     manifest = []
     for site in sorted(sites):
@@ -51,7 +70,7 @@ def main():
         stem = f"{site}_mortality_0001_canopy_{date[:10]}"
         plot_area_proportional(site, date, case, "", patches, labels, points, OUTPUT,
                                pft_labels, True, True, False, True, True,
-                               output_stem=stem, group_pft=True)
+                               output_stem=stem, group_pft=True, location=locations[site])
         manifest.append((site, case, date, MEMBER, f"{stem}.png", f"{stem}_patches.csv"))
     with (OUTPUT / "index.csv").open("w", newline="") as fh:
         writer = csv.writer(fh, lineterminator="\n")

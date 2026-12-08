@@ -94,14 +94,16 @@ def render(fig, dpi):
     return image
 
 
-def make_gif(rundir, member, locations, duration_ms, dpi, outdir):
+def make_gif(rundir, member, locations, duration_ms, dpi, outdir, draw_cohort=None,
+             name="canopy", png_dpi=None, frame_ms=None):
+    """Write a GIF lasting ``duration_ms``, or showing every restart for ``frame_ms``."""
     case, restarts = find_restarts(rundir, member)
     if not restarts:
         print(f"Skipping {rundir}: no settled member {member:04d} restarts", flush=True)
         return None
     site = site_for_case(case, locations)
     frames = {}
-    for date, path in select_frames(restarts, duration_ms):
+    for date, path in (restarts if frame_ms else select_frames(restarts, duration_ms)):
         try:
             frames[date] = read_frame(path)
         except (OSError, RuntimeError, ValueError) as error:
@@ -109,20 +111,31 @@ def make_gif(rundir, member, locations, duration_ms, dpi, outdir):
     if not frames:
         return None
     height, x_limit, pfts = fixed_limits(frames)
-    images = []
-    for date, (points, patches, labels, pft_labels) in frames.items():
-        fig = plot_area_proportional(
+
+    def figure(date):
+        points, patches, labels, pft_labels = frames[date]
+        return plot_area_proportional(
             site, date, case, "", patches, labels, points, outdir, pft_labels,
             True, True, False, True, True, group_pft=True, location=locations[site],
             height_limit=height, x_limit=x_limit, legend_pfts=pfts,
-            date_label=True, return_figure=True)
-        images.append(render(fig, dpi))
-    frame_ms = max(MIN_FRAME_MS, round(duration_ms / len(images) / 10) * 10)
-    path = outdir / f"{case}_member{member:04d}_canopy.gif"
+            date_label=True, return_figure=True, draw_cohort=draw_cohort,
+            shortest_first=True)
+
+    images = [render(figure(date), dpi) for date in frames]
+    if not frame_ms:
+        frame_ms = max(MIN_FRAME_MS, round(duration_ms / len(images) / 10) * 10)
+    path = outdir / f"{case}_member{member:04d}_{name}.gif"
     images[0].save(path, save_all=True, append_images=images[1:], duration=frame_ms,
                    loop=0, optimize=True)
     print(f"Saved {path} ({len(images)} frames, {list(frames)[0][:10]} to "
           f"{list(frames)[-1][:10]}, {frame_ms} ms/frame)", flush=True)
+    if png_dpi:
+        last = list(frames)[-1]
+        png = outdir / f"{case}_member{member:04d}_{name}_{last[:10]}.png"
+        fig = figure(last)
+        fig.savefig(png, dpi=png_dpi)
+        plt.close(fig)
+        print(f"Saved {png}", flush=True)
     return path
 
 
@@ -133,6 +146,8 @@ def main():
     parser.add_argument("--member", type=int, default=1, help="Ensemble member (default: 1)")
     parser.add_argument("--duration", type=float, default=2.0,
                         help="Loop length in seconds (default: 2)")
+    parser.add_argument("--frame-ms", type=int,
+                        help="Show every restart for this many ms instead of fitting --duration")
     parser.add_argument("--dpi", type=int, default=50,
                         help="Frame resolution; the figure is 24x15 inches (default: 50)")
     parser.add_argument("--outdir", type=Path, default=OUTPUT)
@@ -144,7 +159,7 @@ def main():
     args.outdir.mkdir(parents=True, exist_ok=True)
     for rundir in rundirs:
         make_gif(rundir, args.member, locations, int(args.duration * 1000), args.dpi,
-                 args.outdir)
+                 args.outdir, frame_ms=args.frame_ms)
 
 
 if __name__ == "__main__":

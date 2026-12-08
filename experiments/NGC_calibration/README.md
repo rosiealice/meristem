@@ -22,6 +22,8 @@ A parameter perturbation ensemble (PPE) of NorESM/CTSM-FATES single-point runs:
 | `analysis/plot_ppe_timeseries.py` | Time series of FATES_VEGC, GPP and LAI for all members at each site. |
 | `analysis/plot_ppe_scatter.py` | End-of-run FATES_VEGC against each parameter multiplier, one figure per site. |
 | `analysis/plot_fates_timeseries.py` | Earlier single-run time series plot. |
+| `analysis/plot_restart_canopy_gif.py` | Looping GIF of the layer-1 canopy (cohort boxes) through a run directory's restarts. |
+| `analysis/plot_restart_canopy_trees.py` | Illustrated version with trees, grass and a last-restart PNG; see `analysis/README_restart_canopy_trees.md`. |
 | `analysis/figures/` | Output PNGs. |
 | `docs/STATUS.md` | Current state of the runs, known issues and next steps. |
 | `docs/notes.md` | Notes on the CRUJRA subsetting run. |
