@@ -9,13 +9,19 @@ trees: lumpy crowns for broadleaf trees and shrubs, tiered cones for needleleaf 
 tufts for grasses. As in ``plot_restart_canopy_trees.py``, each cohort is shown as
 ``max(1, round(nplant / n_scale))`` plants that share the cohort crown area. Writes a
 looping GIF and a PNG of the last restart for each run directory.
+
+The log pile at the front of the secondary strip represents the grid-cell 100-year wood
+product carbon pool, not a pool specific to secondary forest. Its volume is proportional
+to the pool across the animation; its scale is chosen separately for each site.
 """
 
 import argparse
+import json
 from pathlib import Path
 
 import matplotlib.colors as mcolors
 from matplotlib import font_manager
+import netCDF4
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 import pyvista as pv
@@ -32,6 +38,7 @@ GRASS = {12, 13, 14, 15}
 CATEGORIES = {**LAND_USE, **OTHER_LAND_USE}
 GROUND = {"Primary": "#7F9F62", "Secondary": "#A9C08A", "Rangeland": "#D6C79B",
           "Pasture": "#BFD79A", "Cropland": "#E3D3A2"}
+PFT_COLORS = (*TOP_LAYER_COLORS[:1], "#174C32", *TOP_LAYER_COLORS[2:])
 TRUNK = "#6B4226"
 FRAME_MS = 200
 # Crown base as a fraction of plant height, as in the 2D tree plot, and the largest crown
@@ -46,6 +53,18 @@ MAX_PER_COHORT = 400
 TALLEST = 0.45
 EXAGGERATION = (1.0, 4.0)
 WINDOW = (1600, 1000)
+PFT_PARAMETERS = Path(__file__).resolve().parent.parent / "params" / "default_fates_param.json"
+
+
+def read_pft_names():
+    with PFT_PARAMETERS.open() as file:
+        names = json.load(file)["parameters"]["fates_pftname"]["data"]
+    abbreviations = {"evergreen": "evergr.", "colddecid": "cold-dec.",
+                     "hydrodecid": "drought-dec.", "tropical": "trop.",
+                     "extratrop": "extratrop.", "generic": "generic",
+                     "c3": "C3", "c4": "C4"}
+    return {index: " ".join(abbreviations.get(word, word) for word in name.split("_"))
+            for index, name in enumerate(names, 1)}
 
 
 def _arrays(mesh):
@@ -187,14 +206,14 @@ def place(cell_plants, cells):
 
 def floor_color(name, nocomp):
     """Land-use ground colour tinted by the no-comp PFT (grey for bare ground)."""
-    tint = mcolors.to_rgb(TOP_LAYER_COLORS[nocomp - 1] if nocomp else "#9A9A9A")
+    tint = mcolors.to_rgb(PFT_COLORS[nocomp - 1] if nocomp else "#9A9A9A")
     return tuple(0.62 * np.array(mcolors.to_rgb(GROUND[name])) + 0.38 * np.array(tint))
 
 
 def plant_meshes(placed, exaggeration):
     groups = {}
     for pft, height, radius, x, y, angle, shade in placed:
-        rgb = np.clip(np.array(mcolors.to_rgb(TOP_LAYER_COLORS[pft - 1])) * shade, 0, 1)
+        rgb = np.clip(np.array(mcolors.to_rgb(PFT_COLORS[pft - 1])) * shade, 0, 1)
         h = height * exaggeration
         if pft in GRASS:
             groups.setdefault("grass", []).append(((x, y), radius, 0.0, h, angle, rgb))
@@ -222,6 +241,31 @@ def nice_step(top):
     raw = top / 4
     magnitude = 10 ** np.floor(np.log10(raw))
     return min((s * magnitude for s in (1, 2, 2.5, 5, 10) if s * magnitude >= raw))
+
+
+def read_wood_product(path):
+    """Read the grid-cell 100-year wood-product carbon pool in g C/m2."""
+    with netCDF4.Dataset(path) as dataset:
+        if "prod100c_g" not in dataset.variables:
+            raise ValueError(f"{path}: missing prod100c_g wood-product pool")
+        values = dataset.variables["prod100c_g"][:]
+        if values.size != 1 or np.ma.is_masked(values):
+            raise ValueError(f"{path}: expected one valid prod100c_g grid-cell value")
+        value = float(np.asarray(values).reshape(-1)[0])
+        if not np.isfinite(value) or value < 0:
+            raise ValueError(f"{path}: invalid prod100c_g value {value}")
+        return value
+
+
+def log_pile_geometry(pool, maximum, side, min_secondary_width):
+    """Six logs with combined volume proportional to the product carbon pool."""
+    if pool == 0 or maximum == 0 or min_secondary_width == 0:
+        return []
+    radius = min(side * 0.015, min_secondary_width / 7) * (pool / maximum) ** (1 / 3)
+    return [(x * radius, z * radius, radius, 4 * radius)
+            for x, z in ((1, 1), (3, 1), (5, 1),
+                         (2, 1 + np.sqrt(3)), (4, 1 + np.sqrt(3)),
+                         (3, 1 + 2 * np.sqrt(3)))]
 
 
 def render(frame, scene, window, scale=1):
@@ -253,6 +297,16 @@ def render(frame, scene, window, scale=1):
         plotter.add_mesh(mesh, scalars="rgb", rgb=True, smooth_shading=smooth,
                          ambient=0.30, diffuse=0.75, specular=0.15 if smooth else 0.05,
                          specular_power=12)
+    if "Secondary" in strips:
+        x0, x1 = strips["Secondary"]
+        for x, z, radius, length in log_pile_geometry(
+                frame["wood_product"], scene["max_wood_product"], side,
+                scene["min_secondary_width"]):
+            log = pv.Cylinder(center=(x1 - 6 * radius + x, length / 2, z),
+                              direction=(0, 1, 0),
+                              radius=radius, height=length, resolution=16)
+            plotter.add_mesh(log, color="#805333", smooth_shading=True,
+                             ambient=0.35, diffuse=0.75)
     step = nice_step(scene["max_height"])
     ticks = np.arange(step, scene["max_height"] + 1e-9, step)
     for tick in ticks:
@@ -261,7 +315,7 @@ def render(frame, scene, window, scale=1):
                          line_width=1)
     plotter.add_point_labels(
         np.column_stack((np.zeros(len(ticks)), np.full(len(ticks), side), ticks * exaggeration)),
-        [f"{tick:g} m " for tick in ticks], font_size=22 * scale, text_color="#333333",
+        [f"{tick:g} m " for tick in ticks], font_size=22, text_color="#333333",
         shape=None, show_points=False, always_visible=True, justification_horizontal="right")
     levels = []
     for name, (x0, x1) in strips.items():
@@ -271,7 +325,7 @@ def render(frame, scene, window, scale=1):
         levels[level:level + 1] = [x]
         y, z = -(0.05 + 0.03 * level) * side, -0.07 * level * side
         plotter.add_mesh(pv.Line((x, 0, 0), (x, y, z)), color=GROUND[name], line_width=3)
-        plotter.add_point_labels([(x, y, z)], [name], font_size=26 * scale, bold=True,
+        plotter.add_point_labels([(x, y, z)], [name], font_size=26, bold=True,
                                  text_color="#222222", shape=None, show_points=False,
                                  always_visible=True, justification_horizontal="center",
                                  justification_vertical="top")
@@ -283,25 +337,28 @@ def render(frame, scene, window, scale=1):
         plotter.add_mesh(pv.Line((0, y, 0), (-0.03 * side, y, 0)), color="#666666",
                          line_width=1.5)
         plotter.add_point_labels([(-0.035 * side, y, 0)],
-                                 [f"PFT {nocomp} " if nocomp else "bare "],
-                                 font_size=18 * scale, text_color="#333333", shape=None,
+                                 [f"{scene['pft_names'][nocomp]} " if nocomp else "bare "],
+                                 font_size=18, text_color="#333333", shape=None,
                                  show_points=False, always_visible=True,
                                  justification_horizontal="right")
     country, lat, lon = scene["location"]
     coordinates = (f"{abs(lat):.4g}°{'N' if lat >= 0 else 'S'}, "
                    f"{abs(lon):.4g}°{'E' if lon >= 0 else 'W'}")
     plotter.add_text(scene["site"].replace("_", " "), position=(0.02, 0.93), viewport=True,
-                     font_size=34 * scale, color="#111111", font="arial")
+                     font_size=34, color="#111111", font="arial")
     plotter.add_text(f"{country} · {coordinates}", position=(0.02, 0.885), viewport=True,
-                     font_size=16 * scale, color="#333333", font="arial")
+                     font_size=16, color="#333333", font="arial")
     plotter.add_text(frame["date"][:10], position=(0.75, 0.93), viewport=True,
-                     font_size=28 * scale, color="#111111", font="courier")
+                     font_size=28, color="#111111", font="courier")
     note = (f"1 plant = {scene['n_scale']:g} individuals · "
             f"{side:.0f} m × {side:.0f} m grid cell")
     if exaggeration > 1.01:
         note += f" · heights ×{exaggeration:.1f}"
-    plotter.add_text(note, position=(0.02, 0.02), viewport=True, font_size=13 * scale,
+    plotter.add_text(note, position=(0.02, 0.02), viewport=True, font_size=13,
                      color="#444444", font="arial")
+    plotter.add_text(f"100-year wood products (grid cell): {frame['wood_product']:.2f} g C/m2",
+                     position=(0.02, 0.055), viewport=True, font_size=13,
+                     color="#63452E", font="arial")
     plotter.camera.position = (-0.75 * side, -1.45 * side, 1.05 * side)
     plotter.camera.focal_point = (0.47 * side, 0.42 * side, 0.08 * side)
     plotter.camera.up = (0, 0, 1)
@@ -309,26 +366,39 @@ def render(frame, scene, window, scale=1):
     plotter.enable_anti_aliasing("ssaa")
     image = plotter.screenshot(return_img=True, scale=scale)
     plotter.close()
-    return add_legend(Image.fromarray(image).convert("RGB"), scene["pfts"])
+    return add_legend(Image.fromarray(image).convert("RGB"), scene["pfts"],
+                      scene["pft_names"])
 
 
-def add_legend(image, pfts):
-    """PFT colour key as a single row along the bottom-right of the image."""
+def add_legend(image, pfts, pft_names):
+    """Add a separate footer for the PFT colour key."""
+    if not pfts:
+        return image
+    columns = min(4, len(pfts))
+    rows = (len(pfts) + columns - 1) // columns
+    margin = round(0.02 * image.width)
+    column_width = (image.width - 2 * margin) / columns
+    size = round(0.022 * image.height)
     draw = ImageDraw.Draw(image)
-    size = round(0.024 * image.height)
     font = ImageFont.truetype(font_manager.findfont("DejaVu Sans"), size)
-    entries = [f"PFT {pft}" for pft in pfts]
-    gap, dot = size, round(0.7 * size)
-    widths = [dot + size // 3 + draw.textlength(text, font=font) for text in entries]
-    x = image.width - 0.02 * image.width - sum(widths) - gap * (len(entries) - 1)
-    y = image.height - 0.035 * image.height - size
-    for pft, text, width in zip(pfts, entries, widths):
-        color = tuple(round(255 * c) for c in mcolors.to_rgb(TOP_LAYER_COLORS[pft - 1]))
+    entries = [pft_names[pft] for pft in pfts]
+    while max(draw.textlength(text, font=font) for text in entries) + 1.5 * size > column_width:
+        size -= 1
+        font = ImageFont.truetype(font_manager.findfont("DejaVu Sans"), size)
+    row_height = round(1.6 * size)
+    footer = round(0.02 * image.height) + rows * row_height
+    result = Image.new("RGB", (image.width, image.height + footer), "white")
+    result.paste(image, (0, 0))
+    draw = ImageDraw.Draw(result)
+    dot = round(0.7 * size)
+    for index, (pft, text) in enumerate(zip(pfts, entries)):
+        x = margin + (index % columns) * column_width
+        y = image.height + round(0.01 * image.height) + (index // columns) * row_height
+        color = tuple(round(255 * c) for c in mcolors.to_rgb(PFT_COLORS[pft - 1]))
         top = y + (size - dot) / 2 + 0.1 * size
         draw.ellipse((x, top, x + dot, top + dot), fill=color)
         draw.text((x + dot + size // 3, y), text, fill=(40, 40, 40), font=font)
-        x += width + gap
-    return image
+    return result
 
 
 def make_gif(rundir, member, locations, frame_ms, n_scale, outdir, png_scale):
@@ -340,7 +410,8 @@ def make_gif(rundir, member, locations, frame_ms, n_scale, outdir, png_scale):
     frames = []
     for date, path in restarts:
         try:
-            frames.append({"date": date, "data": read_frame(path)})
+            frames.append({"date": date, "data": read_frame(path),
+                           "wood_product": read_wood_product(path)})
         except (OSError, RuntimeError, ValueError) as error:
             print(f"Skipping {path.name}: {error}", flush=True)
     if not frames:
@@ -349,11 +420,21 @@ def make_gif(rundir, member, locations, frame_ms, n_scale, outdir, png_scale):
     max_height = max(point[4] for frame in frames for point in frame["data"][0]
                      if point[7] == 1)
     exaggeration = float(np.clip(TALLEST * side / max_height, *EXAGGERATION))
+    secondary_widths = []
+    for frame in frames:
+        _, patches, labels, pft_labels = frame["data"]
+        strips, _ = regions(patches, labels, pft_labels, side)
+        if "Secondary" in strips:
+            x0, x1 = strips["Secondary"]
+            secondary_widths.append(x1 - x0)
     pfts = sorted({point[3] for frame in frames for point in frame["data"][0]
                    if point[7] == 1 and point[4] > 0 and point[6] > 0}
                   | {pft for frame in frames for pft in frame["data"][3].values() if pft})
     scene = {"site": site, "location": locations[site], "side": side, "n_scale": n_scale,
              "max_height": max_height, "exaggeration": exaggeration, "pfts": pfts,
+             "pft_names": read_pft_names(),
+             "max_wood_product": max(frame["wood_product"] for frame in frames),
+             "min_secondary_width": min(secondary_widths) if secondary_widths else 0,
              "top": max(max_height * exaggeration * 1.15, 0.35 * side)}
     images = [render(frame, scene, WINDOW) for frame in frames]
     path = outdir / f"{case}_member{member:04d}_canopy_3d.gif"

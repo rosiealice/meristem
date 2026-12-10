@@ -98,8 +98,21 @@ For each case `<case>` and member `<mmmm>` in `--outdir`:
 ## Related scripts
 
 - [`plot_restart_canopy_gif.py`](plot_restart_canopy_gif.py): the same animation with
-  plain cohort boxes; its loop lasts a fixed `--duration` (default 2 s) unless
+  plain cohort boxes; its loop lasts a fixed `--duration` (default 8 s) unless
   `--frame-ms` is given.
 - [`plot_niwot_cohort_crowns.py`](plot_niwot_cohort_crowns.py): the static plot that both
   animations build on (`plot_area_proportional`).
 - [`restart_crown_data.py`](restart_crown_data.py): restart reader.
+- [`plot_restart_canopy_3d.py`](plot_restart_canopy_3d.py): 3D version. A log pile at
+  the front of the secondary-forest strip illustrates `prod100c_g`, the 100-year wood
+  product carbon pool. This value is for the **whole grid cell**, not just secondary
+  forest. The label reports it in g C/m²; pile volume is proportional to the pool across
+  each animation, with its display scale set separately for each site. A zero pool has
+  no pile. If there is no secondary strip, the value is still shown in the label.
+  The 3D PFT legend and floor labels use abbreviated names from
+  [`default_fates_param.json`](../params/default_fates_param.json).
+  The 3D script also requires PyVista and VTK.
+- [`render_annual_canopies.sh`](render_annual_canopies.sh): Slurm wrapper used on
+  9 December 2026 to render all 16 sites in 3D (about 25 minutes). On 10 December the
+  same code ran many times slower because of shared-filesystem waits, mostly while
+  importing PyVista/VTK; see the note at the top of the script.

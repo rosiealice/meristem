@@ -153,8 +153,8 @@ def main():
     parser.add_argument("rundirs", nargs="*", type=Path,
                         help=f"Run directories (default: {NORESM}/{DEFAULT_PATTERN}/run)")
     parser.add_argument("--member", type=int, default=1, help="Ensemble member (default: 1)")
-    parser.add_argument("--duration", type=float, default=2.0,
-                        help="Loop length in seconds (default: 2)")
+    parser.add_argument("--duration", type=float, default=8.0,
+                        help="Loop length in seconds (default: 8)")
     parser.add_argument("--frame-ms", type=int,
                         help="Show every restart for this many ms instead of fitting --duration")
     parser.add_argument("--dpi", type=int, default=50,
